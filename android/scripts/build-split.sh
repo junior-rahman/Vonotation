@@ -18,6 +18,7 @@ task_temp="$(mktemp -d "${TMPDIR:-/tmp}/vonotation-split-build.XXXXXX")"
 trap 'rm -rf "$task_temp"' EXIT
 if [[ "$task_mode" == qa ]]; then
   export VOICEFLOW_KEYSTORE="$task_temp/vonotation-qa.keystore" VONO_NOTES_KEYSTORE="$task_temp/notes-qa.keystore"
+  export VOICEFLOW_KEYSTORE_PASSWORD=android VOICEFLOW_KEY_PASSWORD=android
   export VONO_NOTES_KEYSTORE_PASSWORD=android VONO_NOTES_KEY_PASSWORD=android
   for task_key in "$VOICEFLOW_KEYSTORE" "$VONO_NOTES_KEYSTORE"; do
     keytool -genkeypair -keystore "$task_key" -storepass android -keypass android -alias voiceflow -keyalg RSA -keysize 2048 -validity 2 -dname 'CN=Disposable split-build QA only' >/dev/null 2>&1
@@ -27,7 +28,13 @@ elif [[ "$task_mode" == unsigned ]]; then
 else
   unset VONO_UNSIGNED_BUILDS
   for task_item in "${task_products[@]}"; do
-    if [[ "$task_item" == notes ]]; then task_key="${VONO_NOTES_KEYSTORE:-$PWD/notes-signing/vononotes.keystore}"; else task_key="${VOICEFLOW_KEYSTORE:-$PWD/preview-signing/voiceflow.keystore}"; fi
+    if [[ "$task_item" == notes ]]; then
+      task_key="${VONO_NOTES_KEYSTORE:-$PWD/notes-signing/vononotes.keystore}"
+      [[ -n "${VONO_NOTES_KEYSTORE_PASSWORD:-}" && -n "${VONO_NOTES_KEY_PASSWORD:-}" ]] || { printf '%s\n' 'Set VONO_NOTES_KEYSTORE_PASSWORD and VONO_NOTES_KEY_PASSWORD for signed Vocading builds, or use --unsigned.' >&2; exit 1; }
+    else
+      task_key="${VOICEFLOW_KEYSTORE:-$PWD/preview-signing/voiceflow.keystore}"
+      [[ -n "${VOICEFLOW_KEYSTORE_PASSWORD:-}" && -n "${VOICEFLOW_KEY_PASSWORD:-}" ]] || { printf '%s\n' 'Set VOICEFLOW_KEYSTORE_PASSWORD and VOICEFLOW_KEY_PASSWORD for signed Voitation builds, or use --unsigned.' >&2; exit 1; }
+    fi
     [[ -f "$task_key" ]] || { printf '%s\n' "Missing $task_item signing keystore. Restore the correct key, or explicitly use --unsigned. No replacement key is generated." >&2; exit 1; }
   done
 fi
@@ -56,14 +63,17 @@ PY
   "$ANDROID_SDK_ROOT/build-tools/35.0.0/aapt2" dump badging "$task_target" > "$task_target.badging.txt"
   if [[ "$task_mode" != unsigned ]]; then
     "$ANDROID_SDK_ROOT/build-tools/35.0.0/apksigner" verify --print-certs "$task_target" > "$task_target.signing.txt"
-    if [[ "$task_mode" == signed && "$task_item" == vonotation ]]; then
-      python3 - "$task_target.signing.txt" <<'PY'
+    if [[ "$task_mode" == signed ]]; then
+      python3 - "$task_target.signing.txt" "$task_item" <<'PY'
 from pathlib import Path
 import re,sys
 text=Path(sys.argv[1]).read_text()
+product=sys.argv[2]
+expected='b92734798f7d2642f336290beada2497ccc65c1f253511d9893499091777d317' if product=='notes' else '5dca2219fbe89fb885b24c904fd4c57d3b58930922d21d455fc10d7a35f7568a'
 found=re.search(r'Signer #1 certificate SHA-256 digest: ([0-9a-f]+)',text)
-if not found or found.group(1)!='5dca2219fbe89fb885b24c904fd4c57d3b58930922d21d455fc10d7a35f7568a':
-    raise SystemExit('Refusing to label Voitation as an update: original signing certificate does not match')
+if not found or found.group(1)!=expected:
+    label='Vocading' if product=='notes' else 'Voitation'
+    raise SystemExit(f'Refusing to label {label} as an update: original signing certificate does not match')
 PY
     fi
   fi

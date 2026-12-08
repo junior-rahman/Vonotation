@@ -94,10 +94,11 @@ cp "$fixture_dir/resources.apk" "$fixture_dir/unsigned.apk"
 (cd "$fixture_dir/dex" && zip -q "$fixture_dir/unsigned.apk" classes*.dex)
 "$build_tools/zipalign" -f -p 4 "$fixture_dir/unsigned.apk" "$fixture_dir/aligned.apk"
 if [[ "$product" == notes ]]; then
-    export VONO_FIXTURE_STORE_PASSWORD="${VONO_NOTES_KEYSTORE_PASSWORD:-android}"
-    export VONO_FIXTURE_KEY_PASSWORD="${VONO_NOTES_KEY_PASSWORD:-android}"
+    export VONO_FIXTURE_STORE_PASSWORD="${VONO_NOTES_KEYSTORE_PASSWORD:?Set VONO_NOTES_KEYSTORE_PASSWORD for fixture signing}"
+    export VONO_FIXTURE_KEY_PASSWORD="${VONO_NOTES_KEY_PASSWORD:?Set VONO_NOTES_KEY_PASSWORD for fixture signing}"
 else
-    export VONO_FIXTURE_STORE_PASSWORD=android VONO_FIXTURE_KEY_PASSWORD=android
+    export VONO_FIXTURE_STORE_PASSWORD="${VOICEFLOW_KEYSTORE_PASSWORD:?Set VOICEFLOW_KEYSTORE_PASSWORD for fixture signing}"
+    export VONO_FIXTURE_KEY_PASSWORD="${VOICEFLOW_KEY_PASSWORD:?Set VOICEFLOW_KEY_PASSWORD for fixture signing}"
 fi
 "$build_tools/apksigner" sign --ks "$signing_file" --ks-pass env:VONO_FIXTURE_STORE_PASSWORD \
     --key-pass env:VONO_FIXTURE_KEY_PASSWORD --ks-key-alias voiceflow \
