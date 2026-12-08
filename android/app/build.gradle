@@ -11,17 +11,36 @@ android {
     signingConfigs {
         preview {
             storeFile rootProject.file(System.getenv('VOICEFLOW_KEYSTORE') ?: 'preview-signing/voiceflow.keystore')
-            // The legacy default is public. Re-protect the keystore with keytool -storepasswd / -keypasswd
-            // (the certificate, and so update compatibility, is unchanged) and supply the new passwords here.
-            storePassword System.getenv('VOICEFLOW_KEYSTORE_PASSWORD') ?: 'android'
+            // Re-protect the keystore with keytool -storepasswd / -keypasswd
+            // (the certificate, and so update compatibility, is unchanged) and supply the passwords via env vars.
+            storePassword System.getenv('VOICEFLOW_KEYSTORE_PASSWORD')
             keyAlias 'voiceflow'
-            keyPassword System.getenv('VOICEFLOW_KEY_PASSWORD') ?: 'android'
+            keyPassword System.getenv('VOICEFLOW_KEY_PASSWORD')
         }
         notesPreview {
             storeFile rootProject.file(System.getenv('VONO_NOTES_KEYSTORE') ?: 'notes-signing/vononotes.keystore')
-            storePassword System.getenv('VONO_NOTES_KEYSTORE_PASSWORD') ?: 'android'
+            storePassword System.getenv('VONO_NOTES_KEYSTORE_PASSWORD')
             keyAlias 'voiceflow'
-            keyPassword System.getenv('VONO_NOTES_KEY_PASSWORD') ?: 'android'
+            keyPassword System.getenv('VONO_NOTES_KEY_PASSWORD')
+        }
+    }
+    gradle.taskGraph.whenReady { graph ->
+        if (System.getenv('VONO_UNSIGNED_BUILDS') == 'true') return
+        boolean needsSignedTask = graph.allTasks.any { t ->
+            t.project == project && (t.name.startsWith('assemble') || t.name.startsWith('package') || t.name.startsWith('bundle'))
+        }
+        if (!needsSignedTask) return
+        boolean needsVonotation = graph.allTasks.any { t ->
+            t.project == project && t.name.contains('Vonotation')
+        }
+        boolean needsNotes = graph.allTasks.any { t ->
+            t.project == project && t.name.contains('Notes')
+        }
+        if (needsVonotation && (!System.getenv('VOICEFLOW_KEYSTORE_PASSWORD') || !System.getenv('VOICEFLOW_KEY_PASSWORD'))) {
+            throw new GradleException('Set VOICEFLOW_KEYSTORE_PASSWORD and VOICEFLOW_KEY_PASSWORD for signed Voitation builds, or set VONO_UNSIGNED_BUILDS=true.')
+        }
+        if (needsNotes && (!System.getenv('VONO_NOTES_KEYSTORE_PASSWORD') || !System.getenv('VONO_NOTES_KEY_PASSWORD'))) {
+            throw new GradleException('Set VONO_NOTES_KEYSTORE_PASSWORD and VONO_NOTES_KEY_PASSWORD for signed Vocading builds, or set VONO_UNSIGNED_BUILDS=true.')
         }
     }
     flavorDimensions 'product'

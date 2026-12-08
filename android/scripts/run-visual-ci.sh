@@ -24,6 +24,7 @@ export JAVA_HOME="${JAVA_HOME_17_X64:-${JAVA_HOME:?JDK 17 is required}}"
 export PATH="$JAVA_HOME/bin:$ANDROID_SDK_ROOT/platform-tools:$ANDROID_SDK_ROOT/emulator:$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$PATH"
 task_temp="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/vonotation-visual.XXXXXX")"
 export VOICEFLOW_KEYSTORE="$task_temp/disposable-test.keystore"
+export VOICEFLOW_KEYSTORE_PASSWORD=android VOICEFLOW_KEY_PASSWORD=android
 export VONO_NOTES_KEYSTORE="$task_temp/disposable-notes-test.keystore"
 export VONO_NOTES_KEYSTORE_PASSWORD=android VONO_NOTES_KEY_PASSWORD=android
 task_emulator_pid=""
